@@ -6,11 +6,14 @@ import { DEFAULT_WEEKS, scenarios } from '../sim/scenarios';
 import type { SimConfig } from '../sim/types';
 import { ContextView } from './ContextView';
 import { DecompositionView } from './DecompositionView';
+import { ExplorerView } from './ExplorerView';
+import { initialExploreNav, pushNav, type ExploreNav } from './exploreNav';
 import { LoopView } from './LoopView';
 import { MatrixView } from './MatrixView';
 import { OverviewView } from './OverviewView';
 import { PurposeView } from './PurposeView';
 import { SimView } from './SimView';
+import { StatusView } from './StatusView';
 import { SysmlView } from './SysmlView';
 import { TraceView } from './TraceView';
 
@@ -24,6 +27,8 @@ const TABS = [
   { id: 'sim', label: 'シミュレーション' },
   { id: 'loops', label: '因果ループ図' },
   { id: 'sysml', label: 'SysML v2' },
+  { id: 'explore', label: '辿る' },
+  { id: 'status', label: '状況と次の論点' },
 ] as const;
 
 type TabId = (typeof TABS)[number]['id'];
@@ -48,6 +53,11 @@ export function App() {
     custom: false,
   });
   const result = useMemo(() => simulate(state.config), [state.config]);
+  const [exploreNav, setExploreNav] = useState<ExploreNav>(initialExploreNav);
+  const openInExplorer = (id: string) => {
+    setExploreNav((n) => pushNav(n, id));
+    setTab('explore');
+  };
 
   const setMeasures = (measures: string[], scenarioId: string | null = null) =>
     setState({ scenarioId, measures, config: { ...composeFromMeasures(measures), weeks: DEFAULT_WEEKS }, custom: false });
@@ -107,6 +117,8 @@ export function App() {
         {tab === 'sim' && <SimView state={state} result={result} setMeasures={setMeasures} setConfig={setConfig} />}
         {tab === 'loops' && <LoopView result={result} />}
         {tab === 'sysml' && <SysmlView />}
+        {tab === 'explore' && <ExplorerView nav={exploreNav} setNav={setExploreNav} onShowStatus={() => setTab('status')} />}
+        {tab === 'status' && <StatusView onOpen={openInExplorer} />}
       </main>
     </div>
   );

@@ -1,4 +1,4 @@
-export type StateId = 'T1' | 'T2' | 'T3' | 'T4' | 'T5';
+export type StateId = 'T1' | 'T2' | 'T3' | 'T4' | 'T5' | 'T6' | 'T7';
 export type RequirementId = 'R0' | StateId | 'C1' | 'C2' | 'C3';
 export type FunctionId = 'F1' | 'F2' | 'F3' | 'F4';
 export type LogicalId = 'L1' | 'L2' | 'L3' | 'L4';

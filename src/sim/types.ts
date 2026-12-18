@@ -84,7 +84,7 @@ export interface SimSummary {
   maxFormalizationLateHalf: number;
   /** R0（妥当性確認）と制約 C1〜C3 */
   checks: ConstraintCheck[];
-  /** システム要求 T1〜T5 の検証（環境側の指標。S は参照しない） */
+  /** システム要求 T1〜T7 の検証（環境側の指標。S は参照しない） */
   stateChecks: ConstraintCheck[];
   /** 直近12週平均の検証指標 */
   stateIndicators: Record<StateId, number>;

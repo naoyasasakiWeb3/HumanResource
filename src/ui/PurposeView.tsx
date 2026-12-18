@@ -47,6 +47,9 @@ const rowY = (i: number) => 70 + i * ROW;
 const U_H = 62;
 const T_H = 74;
 const cy = (i: number) => rowY(i) + U_H / 2;
+/** R0 を T 列の中央に置く */
+const R_I = Math.floor((targetStates.length - 1) / 2);
+const SVG_H = Math.max(rowY(targetStates.length - 1) + T_H + 24, rowY(R_I) + U_H + 50 + 3 * 54 + 16);
 
 const sceneName = (id: string) => scenes.find((s) => s.id === id)?.name ?? id;
 const reqOf = (id: string) => requirements.find((r) => r.id === id);
@@ -85,7 +88,7 @@ export function PurposeView({ result }: { result: SimResult }) {
             <i>←</i>
             <span className="hl">R0（最上位目的）：自律的な課題発見・仮説検証の維持（検証・評価手法は保留）</span>
             <i>←</i>
-            <span className="hl">T1〜T5（システム要求）</span>
+            <span className="hl">T1〜T7（システム要求）</span>
           </div>
         </div>
       </section>
@@ -186,14 +189,14 @@ export function PurposeView({ result }: { result: SimResult }) {
           <div>
             <h2>システム要求：目的の達成に、人をどのような状態に置く必要があるか</h2>
             <p className="lead">
-              最上位目的 R0 から、5つのシステム要求 T1〜T5 を導出する。T は「人が置かれる状態」を、検証できる形で書いたもの。感情状態 S は人の内部状態で直接は保証できないため、要求にはしない。T を整えれば S が起き、R0 が満たされる、というのは設計上の仮説である。
+              最上位目的 R0 から、7つのシステム要求 T1〜T7 を導出する。T は「人が置かれる状態」を、検証できる形で書いたもの。感情状態 S は人の内部状態で直接は保証できないため、要求にはしない。T を整えれば S が起き、R0 が満たされる、というのは設計上の仮説である。T6（能力と難易度）と T7（負荷の持続）は、S1〜S10 の精査で T1〜T5 に入らないと分かったため新設した。
             </p>
           </div>
         </div>
         <div className="vv-box">
           <div>
             <b>検証（built right）</b>
-            <span>T1〜T5 が満たされているか。環境側の指標で判定する。直近12週平均が <b>{STATE_THRESHOLD}</b> 以上（仮置き。実データで較正する）。</span>
+            <span>T1〜T7 が満たされているか。環境側の指標で判定する。直近12週平均が <b>{STATE_THRESHOLD}</b> 以上（仮置き。実データで較正する）。</span>
           </div>
           <div>
             <b>妥当性確認（right system）</b>
@@ -276,7 +279,7 @@ export function PurposeView({ result }: { result: SimResult }) {
           </ul>
         </div>
         <p className="muted small">
-          ※ T1〜T5 への分解、検証指標、検証基準 {STATE_THRESHOLD}、シーンの主役／補助／上限管理の区分、スコープ外の線引きは、設計書の記述から私が導いた設計判断です。見直す場合は <code>src/model/scope.ts</code> を編集してください。
+          ※ T1〜T7 への分解、検証指標、検証基準 {STATE_THRESHOLD}、シーンの主役／補助／上限管理の区分、スコープ外の線引きは、設計書の記述から私が導いた設計判断です。T6・T7 は感情状態 S の精査から新設し、検証指標の係数は仮置きです。見直す場合は <code>src/model/scope.ts</code> を編集してください。
         </p>
       </section>
 
@@ -293,7 +296,7 @@ export function PurposeView({ result }: { result: SimResult }) {
         </div>
         <div className="causal-layout">
           <div className="scroll-x">
-            <svg viewBox="0 0 1110 570" width="100%" style={{ minWidth: 900 }} className="causal">
+            <svg viewBox={`0 0 1110 ${SVG_H}`} width="100%" style={{ minWidth: 900 }} className="causal">
               <defs>
                 <marker id="ca" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto">
                   <path d="M0,0 L10,5 L0,10 z" fill="#4f7fd6" />
@@ -303,16 +306,16 @@ export function PurposeView({ result }: { result: SimResult }) {
                 </marker>
               </defs>
 
-              <rect x={14} y={30} width={282} height={ROW * 5 + 4} rx={12} className="region soi" />
+              <rect x={14} y={30} width={282} height={ROW * controls.length + 4} rx={12} className="region soi" />
               <text x={155} y={52} textAnchor="middle" className="region-title">
                 SoI＝制御対象：環境・情報・権限・評価
               </text>
-              <rect x={424} y={30} width={322} height={ROW * 5 + 4} rx={12} className="region person" />
+              <rect x={424} y={30} width={322} height={rowY(targetStates.length - 1) + T_H - 24} rx={12} className="region person" />
               <text x={585} y={52} textAnchor="middle" className="region-title">
                 システム要求 T：人が置かれる状態（検証対象）
               </text>
-              <text x={360} y={rowY(4) + U_H + 38} textAnchor="middle" className="region-note">
-                提供（u）→ 体験される状態（T）：入力は命令でなく「選択肢・余白・情報」（C1）
+              <text x={155} y={30 + ROW * controls.length + 22} textAnchor="middle" className="region-note">
+                提供（u）→ 体験される状態（T）
               </text>
 
               {stateLinks.map((l) => {
@@ -339,13 +342,13 @@ export function PurposeView({ result }: { result: SimResult }) {
               {targetStates.map((t, i) => (
                 <path
                   key={`r-${t.id}`}
-                  d={`M${T_X + T_W},${cy(i)} C${T_X + T_W + 70},${cy(i)} ${R_X - 70},${rowY(2) + U_H / 2} ${R_X - 2},${rowY(2) + U_H / 2}`}
+                  d={`M${T_X + T_W},${cy(i)} C${T_X + T_W + 70},${cy(i)} ${R_X - 70},${rowY(R_I) + U_H / 2} ${R_X - 2},${rowY(R_I) + U_H / 2}`}
                   className={`cedge toR ${sel?.kind === 'T' && sel.id !== t.id ? 'dim' : ''}`}
                   markerEnd="url(#cg)"
                 />
               ))}
 
-              <text x={(T_X + T_W + R_X) / 2} y={rowY(2) - 18} textAnchor="middle" className="region-note">
+              <text x={(T_X + T_W + R_X) / 2} y={rowY(R_I) - 18} textAnchor="middle" className="region-note">
                 導出
               </text>
 
@@ -393,20 +396,20 @@ export function PurposeView({ result }: { result: SimResult }) {
               })}
 
               <g className="cnode cr">
-                <rect x={R_X} y={rowY(2) - 34} width={R_W} height={U_H + 68} rx={10} strokeDasharray="6 4" />
-                <text x={R_X + R_W / 2} y={rowY(2) - 8} textAnchor="middle" className="cid">
+                <rect x={R_X} y={rowY(R_I) - 34} width={R_W} height={U_H + 68} rx={10} strokeDasharray="6 4" />
+                <text x={R_X + R_W / 2} y={rowY(R_I) - 8} textAnchor="middle" className="cid">
                   R0 最上位目的
                 </text>
-                <text x={R_X + R_W / 2} y={rowY(2) + 16} textAnchor="middle" className="cname">
+                <text x={R_X + R_W / 2} y={rowY(R_I) + 16} textAnchor="middle" className="cname">
                   能動行動の持続
                 </text>
-                <text x={R_X + R_W / 2} y={rowY(2) + 38} textAnchor="middle" className="csub">
+                <text x={R_X + R_W / 2} y={rowY(R_I) + 38} textAnchor="middle" className="csub">
                   自律的に課題を発見し
                 </text>
-                <text x={R_X + R_W / 2} y={rowY(2) + 54} textAnchor="middle" className="csub">
+                <text x={R_X + R_W / 2} y={rowY(R_I) + 54} textAnchor="middle" className="csub">
                   仮説検証を繰り返す
                 </text>
-                <text x={R_X + R_W / 2} y={rowY(2) + 74} textAnchor="middle" className={`csub ${result.summary.checks[0].pass ? 'up' : 'down'}`}>
+                <text x={R_X + R_W / 2} y={rowY(R_I) + 74} textAnchor="middle" className={`csub ${result.summary.checks[0].pass ? 'up' : 'down'}`}>
                   暫定指標：行動率 {result.summary.meanActionLast12.toFixed(2)}（{result.summary.checks[0].pass ? '充足' : '未達'}）
                 </text>
               </g>
@@ -416,14 +419,14 @@ export function PurposeView({ result }: { result: SimResult }) {
                   const chk = result.summary.checks.find((x) => x.id === c.id)!;
                   return (
                     <g key={c.id} className="cnode cc">
-                      <rect x={R_X} y={rowY(2) + U_H + 50 + i * 54} width={R_W} height={44} rx={8} strokeDasharray="5 3" className={chk.pass ? 'pass' : 'fail'} />
-                      <text x={R_X + 10} y={rowY(2) + U_H + 69 + i * 54} className="cname small-name">
+                      <rect x={R_X} y={rowY(R_I) + U_H + 50 + i * 54} width={R_W} height={44} rx={8} strokeDasharray="5 3" className={chk.pass ? 'pass' : 'fail'} />
+                      <text x={R_X + 10} y={rowY(R_I) + U_H + 69 + i * 54} className="cname small-name">
                         {c.id} {c.name}
                       </text>
-                      <text x={R_X + R_W - 10} y={rowY(2) + U_H + 69 + i * 54} textAnchor="end" className="csub prov-tag">
+                      <text x={R_X + R_W - 10} y={rowY(R_I) + U_H + 69 + i * 54} textAnchor="end" className="csub prov-tag">
                         暫定
                       </text>
-                      <text x={R_X + 10} y={rowY(2) + U_H + 85 + i * 54} className="csub">
+                      <text x={R_X + 10} y={rowY(R_I) + U_H + 85 + i * 54} className="csub">
                         {chk.value}
                       </text>
                     </g>

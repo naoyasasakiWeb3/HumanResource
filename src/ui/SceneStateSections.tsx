@@ -226,7 +226,10 @@ export function SceneToStateSection({ result, baseline, step }: { result: SimRes
 
   const selS = sel?.kind === 'S' ? sceneOf(sel.id as SceneId) : undefined;
   const selT = sel?.kind === 'T' ? stateOf(sel.id as StateId) : undefined;
-  const t2 = layout.groups.find((g) => g.t === 'T2')!;
+  const emptySceneNote: Partial<Record<StateId, [string, string, string]>> = {
+    T2: ['T2 が直接起こす感情状態はない', 'T2 は感情ではなく環境の状態（時間・予算・手間）。', 'S1・S2 が立ち上がっても T2 が低いと無力感に転じる。'],
+    T7: ['T7 が直接起こす感情状態はない', 'T7 は感情ではなく、負荷が持続可能であるという環境の状態。', 'S2・S6・S9 が余白を超えると、疲弊に転じて持続が切れる。'],
+  };
 
   return (
     <section className="card">
@@ -259,7 +262,7 @@ export function SceneToStateSection({ result, baseline, step }: { result: SimRes
               人の内部状態。要求ではなく観測対象
             </text>
             <text x={T_X + T_W / 2} y={24} textAnchor="middle" className="col-head">
-              アプローチ：システム要求 T（5）
+              アプローチ：システム要求 T（{targetStates.length}）
             </text>
             <text x={T_X + T_W / 2} y={42} textAnchor="middle" className="col-sub">
               検証できる状態。基準 {STATE_THRESHOLD}（仮置き）
@@ -298,7 +301,7 @@ export function SceneToStateSection({ result, baseline, step }: { result: SimRes
                 const w = S_W - 24;
                 return (
                   <g
-                    key={`s-${r.id}`}
+                    key={`s-${g.t}-${r.id}`}
                     className={`s2t-node s ${quadClass(r.id)} ${guarded ? 'guarded' : ''} ${nodeOnS(r.id) ? '' : 'dim'} ${sel?.id === r.id ? 'sel' : ''}`}
                     onClick={() => setSel(sel?.id === r.id ? null : { kind: 'S', id: r.id })}
                   >
@@ -320,18 +323,24 @@ export function SceneToStateSection({ result, baseline, step }: { result: SimRes
               }),
             )}
 
-            <g className="s2t-node note">
-              <rect x={S_X} y={t2.top + (t2.h - 70) / 2} width={S_W} height={70} rx={9} className="note-box" />
-              <text x={S_X + 12} y={t2.top + t2.h / 2 - 14} className="n-sub strong">
-                T2 が直接起こす感情状態はない
-              </text>
-              <text x={S_X + 12} y={t2.top + t2.h / 2 + 2} className="n-sub">
-                T2 は感情ではなく環境の状態（時間・予算・手間）。
-              </text>
-              <text x={S_X + 12} y={t2.top + t2.h / 2 + 17} className="n-sub">
-                S1・S2 が立ち上がっても T2 が低いと無力感に転じる。
-              </text>
-            </g>
+            {layout.groups.map((g) => {
+              const note = emptySceneNote[g.t];
+              if (!note || g.rows.length > 0) return null;
+              return (
+                <g key={`note-${g.t}`} className="s2t-node note">
+                  <rect x={S_X} y={g.top + (g.h - 70) / 2} width={S_W} height={70} rx={9} className="note-box" />
+                  <text x={S_X + 12} y={g.top + g.h / 2 - 14} className="n-sub strong">
+                    {note[0]}
+                  </text>
+                  <text x={S_X + 12} y={g.top + g.h / 2 + 2} className="n-sub">
+                    {note[1]}
+                  </text>
+                  <text x={S_X + 12} y={g.top + g.h / 2 + 17} className="n-sub">
+                    {note[2]}
+                  </text>
+                </g>
+              );
+            })}
 
             {layout.groups.map((g) => {
               const t = stateOf(g.t);

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { simulate } from '../src/sim/engine';
 import { scenarioConfig, scenarios } from '../src/sim/scenarios';
-import { stateIndicators, summarizeStates } from '../src/sim/targetStates';
+import { STATE_IDS, stateIndicators, summarizeStates } from '../src/sim/targetStates';
 import type { SimResult } from '../src/sim/types';
 
 const run = (id: string): SimResult => simulate(scenarioConfig(scenarios.find((s) => s.id === id)!));
@@ -12,7 +12,7 @@ describe('設計仮説の検証（シミュレーション）', () => {
   const baseline = run('baseline');
   const mvp = run('mvp');
 
-  it('MVP のみが R0・T1〜T5・C1〜C3 をすべて満たす', () => {
+  it('MVP のみが R0・T1〜T7・C1〜C3 をすべて満たす', () => {
     for (const s of scenarios) {
       const r = simulate(scenarioConfig(s));
       const expected = s.id === 'mvp' || s.id === 'mvp-kpi';
@@ -62,10 +62,10 @@ describe('設計仮説の検証（シミュレーション）', () => {
     expect(check(run('mvp-kpi-norepair'), 'C3')).toBe(false);
   });
 
-  it('システム要求 T：MVP では T1〜T5 のすべてが現状より上がり、すべて検証基準を満たす', () => {
+  it('システム要求 T：MVP では T1〜T7 のすべてが現状より上がり、すべて検証基準を満たす', () => {
     const b = baseline.summary.stateIndicators;
     const m = mvp.summary.stateIndicators;
-    for (const id of ['T1', 'T2', 'T3', 'T4', 'T5'] as const) expect(m[id], id).toBeGreaterThan(b[id]);
+    for (const id of STATE_IDS) expect(m[id], id).toBeGreaterThan(b[id]);
     expect(mvp.summary.stateChecks.every((c) => c.pass)).toBe(true);
     expect(baseline.summary.stateChecks.some((c) => c.pass)).toBe(false);
   });

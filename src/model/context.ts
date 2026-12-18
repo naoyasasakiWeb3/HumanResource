@@ -488,4 +488,6 @@ export const contextProgress: Record<StateId, 'done' | 'todo'> = {
   T3: 'todo',
   T4: 'todo',
   T5: 'todo',
+  T6: 'todo',
+  T7: 'todo',
 };
