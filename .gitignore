@@ -1,2 +1,13 @@
+# dependencies / build
 node_modules
 dist
+
+# local env / secrets
+.env
+.env.*
+
+# editor / OS
+.DS_Store
+
+# AI chat history (SpecStory)
+.specstory

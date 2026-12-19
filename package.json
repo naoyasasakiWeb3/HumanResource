@@ -2,6 +2,8 @@
   "name": "hr-activation-mbse",
   "private": true,
   "version": "0.1.0",
+  "license": "MIT",
+  "description": "働く人の能動性を、環境・情報・権限・評価の設計として扱う MBSE モデルとモデラー",
   "type": "module",
   "scripts": {
     "dev": "vite",
