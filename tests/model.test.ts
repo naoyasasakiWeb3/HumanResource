@@ -39,8 +39,8 @@ describe('モデル整合性', () => {
 });
 
 describe('目的とスコープ', () => {
-  it('システム要求 T は7つで、全て R0 から導出され、全機能 F1〜F4 と全制約 C1〜C3 に接続している', () => {
-    expect(targetStates).toHaveLength(7);
+  it('システム要求 T は8つで、全て R0 から導出され、全機能 F1〜F4 と全制約 C1〜C3 に接続している', () => {
+    expect(targetStates).toHaveLength(8);
     const r0 = requirements.find((r) => r.id === 'R0')!;
     expect(r0.kind).toBe('objective');
     for (const t of targetStates) {
@@ -67,9 +67,9 @@ describe('目的とスコープ', () => {
     }
   });
 
-  it('u→T の直接リンク（◎）は、検証指標の定義に対応する9本', () => {
+  it('u→T の直接リンク（◎）は、検証指標の定義に対応する11本', () => {
     const direct = stateLinks.filter((l) => l.strength === 2).map((l) => `${l.control}>${l.state}`).sort();
-    expect(direct).toEqual(['u1>T1', 'u2>T2', 'u2>T6', 'u3>T2', 'u3>T3', 'u3>T7', 'u4>T4', 'u4>T6', 'u5>T5']);
+    expect(direct).toEqual(['u1>T1', 'u2>T2', 'u2>T6', 'u3>T2', 'u3>T3', 'u3>T7', 'u4>T4', 'u4>T6', 'u4>T8', 'u5>T5', 'u5>T8']);
   });
 
   it('全ての操作量は少なくとも1つの目標状態を駆動する', () => {
@@ -81,9 +81,9 @@ describe('目的とスコープ', () => {
     expect([count('main'), count('assist'), count('limit')]).toEqual([4, 3, 3]);
   });
 
-  it('10シーンすべてがいずれかの T に接続され、T2 と T7 は感情ではなく環境の状態である', () => {
+  it('10シーンすべてがいずれかの T に接続され、T2・T7・T8 は感情ではなく環境の状態である', () => {
     for (const s of scenes) expect(statesOfScene(s.id).length, s.id).toBeGreaterThan(0);
-    expect(targetStates.filter((t) => t.scenes.length === 0).map((t) => t.id)).toEqual(['T2', 'T7']);
+    expect(targetStates.filter((t) => t.scenes.length === 0).map((t) => t.id)).toEqual(['T2', 'T7', 'T8']);
     expect(Object.keys(sceneDetails).sort()).toEqual(scenes.map((s) => s.id).sort());
   });
 
@@ -91,8 +91,10 @@ describe('目的とスコープ', () => {
     for (const t of targetStates) expect(t.indicator, t.id).not.toMatch(/S\d/);
   });
 
-  it('上限管理リンクは上限管理シーン（S3・S4）だけで、T が主として働きかける S には含まれない', () => {
-    expect(guardedSceneLinks.map((g) => g.scene).sort()).toEqual(['S3', 'S4']);
+  it('上限管理リンクは上限管理シーン（S2・S3・S4）のすべてにあり、T が主として働きかける S には含まれない', () => {
+    expect(guardedSceneLinks.map((g) => g.scene).sort()).toEqual(['S2', 'S3', 'S4']);
+    expect(guardedSceneLinks.map((g) => `${g.state}>${g.scene}`).sort()).toEqual(['T1>S2', 'T4>S3', 'T5>S4']);
+    for (const t of targetStates) for (const s of t.scenes) expect(sceneScope[s].scope, `${t.id}→${s}`).not.toBe('limit');
     for (const g of guardedSceneLinks) {
       expect(sceneScope[g.scene].scope).toBe('limit');
       expect(targetStates.find((t) => t.id === g.state)!.scenes).not.toContain(g.scene);
@@ -118,7 +120,7 @@ describe('保留・暫定の明示', () => {
   it('R0 の検証・評価手法は保留、C1〜C3 は暫定として、要求自体に印が付いている', () => {
     expect(requirements.find((r) => r.id === 'R0')!.status).toBe('on-hold');
     for (const c of ['C1', 'C2', 'C3']) expect(requirements.find((r) => r.id === c)!.status, c).toBe('provisional');
-    for (const t of ['T1', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7']) expect(requirements.find((r) => r.id === t)!.status).toBeUndefined();
+    for (const t of ['T1', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'T8']) expect(requirements.find((r) => r.id === t)!.status).toBeUndefined();
   });
 
   it('保留・暫定の要求は、すべて論点一覧（OI）に載っている', () => {
@@ -208,10 +210,10 @@ describe('システム要求の3階層の分解', () => {
     expect(validateDecomposition()).toEqual([]);
   });
 
-  it('第2階層は要求文の語句の数に沿い、T6 は4つ、それ以外は5つ。全体で第2階層34・葉105', () => {
-    for (const t of targetStates) expect(groupsOf(t.id).length, t.id).toBe(t.id === 'T6' ? 4 : 5);
-    expect(decompNodes.filter((n) => n.level === 2)).toHaveLength(34);
-    expect(leaves).toHaveLength(105);
+  it('第2階層は要求文の語句の数に沿い、T6・T8 は4つ、それ以外は5つ。全体で第2階層38・葉119', () => {
+    for (const t of targetStates) expect(groupsOf(t.id).length, t.id).toBe(t.id === 'T6' || t.id === 'T8' ? 4 : 5);
+    expect(decompNodes.filter((n) => n.level === 2)).toHaveLength(38);
+    expect(leaves).toHaveLength(119);
   });
 
   it('第2階層は、分ける軸を持ち、葉を2つ以上持つ', () => {
@@ -241,7 +243,7 @@ describe('システム要求の3階層の分解', () => {
 
   it('T をまたぐ依存は、T 内で閉じず、循環せず、T5 と T2 が他から依存される', () => {
     const deps = leaves.flatMap((n) => (n.dependsOn ?? []).map((d) => ({ from: n.id, to: d })));
-    expect(deps.length).toBe(8);
+    expect(deps.length).toBe(24);
     for (const d of deps) expect(stateOfNode(d.from)).not.toBe(stateOfNode(d.to));
     const target = (t: string) => deps.filter((d) => stateOfNode(d.to) === t).length;
     expect(target('T5')).toBeGreaterThanOrEqual(2);
@@ -267,14 +269,95 @@ describe('システム要求の3階層の分解', () => {
 
   it('制約（C）のタグが付く葉は、非強制・低遅延・自己修復に対応する', () => {
     const tag = (c: string) => leaves.filter((n) => n.constraints?.includes(c as never)).map((n) => n.id);
-    expect(tag('C1')).toEqual(['T3.3.1', 'T6.3.1', 'T7.2.1']);
+    expect(tag('C1')).toEqual(['T3.3.1', 'T6.3.1', 'T7.2.1', 'T8.3.2']);
     expect(tag('C2')).toEqual(['T4.3.1']);
-    expect(tag('C3')).toEqual(expect.arrayContaining(['T3.3.2', 'T4.5.1', 'T4.5.2']));
+    expect(tag('C3')).toEqual(expect.arrayContaining(['T3.3.2', 'T4.5.1', 'T4.5.2', 'T8.1.3']));
   });
 
   it('「見えるのに動けない」(D7) は、T5 の要求文に含まれないため、T1・T2 に紐づく', () => {
     const d7 = disturbances.find((d) => d.id === 'D7')!;
     expect(d7.states).toEqual(['T1', 'T2']);
+  });
+});
+
+describe('T8（試した結果から、次の課題が見つかる）と、遷移との照合で足したもの', () => {
+  const leaves = decompNodes.filter((n) => n.level === 3);
+  const t8 = targetStates.find((t) => t.id === 'T8')!;
+  const t8Leaves = leaves.filter((n) => stateOfNode(n.id) === 'T8');
+
+  it('T8 は通り道の T（S を直接起こさない）で、C1・C3 を守り、F1・F3 が満たす', () => {
+    expect(t8.scenes).toEqual([]);
+    expect(guardedSceneLinks.some((g) => g.state === 'T8')).toBe(false);
+    expect(t8.guards).toEqual(['C1', 'C3']);
+    expect(functions.filter((f) => f.satisfies.includes('T8')).map((f) => f.id)).toEqual(['F1', 'F3']);
+    expect(t8.indicator).toContain('仮置き');
+  });
+
+  it('T8 の分解は 振り返る機会→手がかり→自分で見つける→次の試行へ の4つ・葉12で、ID は T8.x.y の形', () => {
+    expect(groupsOf('T8').map((n) => n.id)).toEqual(['T8.1', 'T8.2', 'T8.3', 'T8.4']);
+    expect(t8Leaves).toHaveLength(12);
+    for (const n of t8Leaves) expect(n.id, n.id).toMatch(/^T8\.[1-4]\.\d$/);
+  });
+
+  it('T8 の葉は、すべて失敗モード J1〜J12 に1つずつ裏づけられ、J は他の ID と重ならない', () => {
+    const js = decompFailures.filter((f) => f.state === 'T8');
+    expect(js.map((f) => f.id)).toEqual(Array.from({ length: 12 }, (_, i) => `J${i + 1}`));
+    for (const f of js) expect(f.origin, f.id).toBe('derived');
+    for (const n of t8Leaves) expect(n.failures?.length, n.id).toBeGreaterThanOrEqual(1);
+    const ids = decompFailures.map((f) => f.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    const other = new Set<string>([
+      ...decompNodes.map((n) => n.id),
+      ...sharedGroups.map((sg) => sg.id),
+      ...disturbances.map((d) => d.id),
+      ...requirements.map((r) => r.id),
+      ...workScenes.map((w) => w.id),
+      ...ctxObjects.map((o) => o.id),
+      ...t1Chain.map((c) => c.id),
+      ...openIssues.map((o) => o.id),
+    ]);
+    for (const f of js) expect(other.has(f.id), f.id).toBe(false);
+  });
+
+  it('T8 の依存先は、すべて実在する別の T の葉で、余白（T2.4.1・T7.1.1）と反応・記録（T4・T1・T5）を含む', () => {
+    const deps = t8Leaves.flatMap((n) => n.dependsOn ?? []);
+    for (const d of deps) {
+      expect(decompNodes.find((n) => n.id === d)?.level, d).toBe(3);
+      expect(stateOfNode(d), d).not.toBe('T8');
+    }
+    expect(deps).toEqual(expect.arrayContaining(['T2.4.1', 'T7.1.1', 'T4.4.3', 'T4.2.4', 'T1.1.2', 'T5.2.2', 'T5.2.3', 'T3.5.2', 'T2.1.1', 'T2.2.1', 'T1.1.1', 'T1.4.2', 'T2.5.2']));
+  });
+
+  it('次に何をするかを問いで返す葉 T8.3.1 は、共有条件 S-3（上長が正解を出さず、問いで返す）に入る', () => {
+    expect(sharedGroups.find((sg) => sg.id === 'S-3')!.leaves).toContain('T8.3.1');
+  });
+
+  it('u との関係：u4・u5 が直接（◎）、u1・u2・u3 が葉の依存を介した間接（○）', () => {
+    const ls = stateLinks.filter((l) => l.state === 'T8');
+    expect(ls.filter((l) => l.strength === 2).map((l) => l.control)).toEqual(['u4', 'u5']);
+    expect(ls.filter((l) => l.strength === 1).map((l) => `${l.control}:${l.basis}`)).toEqual(['u1:leaf', 'u2:leaf', 'u3:leaf']);
+  });
+
+  it('T8 は外乱 D3・D4・D6、業務場面 W5・W6、論点 OI-3 に入り、コンテキストは未着手', () => {
+    expect(disturbances.filter((d) => d.states.includes('T8')).map((d) => d.id)).toEqual(['D3', 'D4', 'D6']);
+    expect(workScenes.filter((w) => w.states.includes('T8')).map((w) => w.id)).toEqual(['W5', 'W6']);
+    expect(openIssues.find((o) => o.id === 'OI-3')!.relates).toContain('T8');
+  });
+
+  it('自分で決める範囲が広がる葉 T2.3.4 は、T6.4.2 に依存し、失敗モード Y14 を持つ', () => {
+    const n = decompNodes.find((x) => x.id === 'T2.3.4')!;
+    expect(n.level).toBe(3);
+    expect(n.dependsOn).toEqual(['T6.4.2']);
+    expect(n.failures).toEqual(['Y14']);
+    expect(decompFailures.find((f) => f.id === 'Y14')!.state).toBe('T2');
+  });
+
+  it('危機感 S2 は T1 が積極的に狙う S ではなく、T1 の上限管理つきのリンクで、上限の中身は T7.3 が持つ', () => {
+    expect(targetStates.find((t) => t.id === 'T1')!.scenes).not.toContain('S2');
+    const g = guardedSceneLinks.find((x) => x.scene === 'S2')!;
+    expect(g.state).toBe('T1');
+    expect(g.note).toContain('T7.3');
+    expect(statesOfScene('S2')).toEqual([{ state: 'T1', kind: 'guarded' }]);
   });
 });
 
@@ -298,6 +381,6 @@ describe('施策（P層）の合成', () => {
 describe('SysML v2 出力', () => {
   it('全要素が出力される', () => {
     const text = toSysML();
-    for (const id of ['R0', 'T1', 'T5', 'T6', 'T7', 'F4', 'L3', 'u5', 'S10', 'P19', 'IF_13']) expect(text).toContain(id);
+    for (const id of ['R0', 'T1', 'T5', 'T6', 'T7', 'T8', 'T8_4_3', 'T2_3_4', 'F4', 'L3', 'u5', 'S10', 'P19', 'IF_13']) expect(text).toContain(id);
   });
 });

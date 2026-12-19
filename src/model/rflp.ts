@@ -1,7 +1,7 @@
 import { STATE_THRESHOLD, targetStates } from './scope';
 import type { LogicalInterface, LogicalSubsystem, Requirement, SystemFunction } from './types';
 
-/** 最上位目的 R0 ／ システム要求 T1〜T7（R0 から導出）／ 制約 C1〜C3 */
+/** 最上位目的 R0 ／ システム要求 T1〜T8（R0 から導出）／ 制約 C1〜C3 */
 export const requirements: Requirement[] = [
   {
     id: 'R0',
@@ -56,8 +56,8 @@ export const functions: SystemFunction[] = [
     id: 'F1',
     name: '意味づけ・解像度向上',
     nameEn: 'Sensemaking',
-    description: '自分の行動が顧客や組織のどこに影響するかの因果関係を可視化する。課題の直し方・確かめ方が、自分の仕事の粒度で見えること（T6）も支える。',
-    satisfies: ['T1', 'T6'],
+    description: '自分の行動が顧客や組織のどこに影響するかの因果関係を可視化する。課題の直し方・確かめ方が、自分の仕事の粒度で見えること（T6）も支える。試した結果が何につながったかが見えることで、次の課題を自分で見つけられる状態（T8）も支える。',
+    satisfies: ['T1', 'T6', 'T8'],
   },
   {
     id: 'F2',
@@ -70,8 +70,8 @@ export const functions: SystemFunction[] = [
     id: 'F3',
     name: '高速フィードバック',
     nameEn: 'Fast Feedback',
-    description: '行動によって生じた変化（成果・反応・データ）を即座に本人へ返す。結果が返ることで、習熟と次の難易度が見えること（T6）も支える。',
-    satisfies: ['T4', 'T6', 'C2', 'C3'],
+    description: '行動によって生じた変化（成果・反応・データ）を即座に本人へ返す。結果が返ることで、習熟と次の難易度が見えること（T6）も支える。返った結果・反応を振り返り、次の課題の手がかりにできること（T8）も支える。',
+    satisfies: ['T4', 'T6', 'T8', 'C2', 'C3'],
   },
   {
     id: 'F4',

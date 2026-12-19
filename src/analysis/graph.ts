@@ -3,13 +3,16 @@ import { physicalKindLabel } from '../model/physical';
 import { roleLabel } from '../model/scenes';
 import { sceneScopeLabel } from '../model/scope';
 import { requirementKindLabel } from '../model/traceability';
+import { transitionExternalRefs, transitionRelationKindLabel } from '../model/transitions';
 import type { ModelInput } from './model';
+import { effectiveStages, hypothesisLabel, hypothesisText, stagesText, variantOf } from './stateTransitions';
+import { flowText, outcomeLabels, stepIds } from './transitions';
 
 /* ------------------------------------------------------------------ */
 /* 層と要素                                                               */
 /* ------------------------------------------------------------------ */
 
-export type LayerId = 'R' | 'D' | 'FM' | 'F' | 'L' | 'M' | 'P' | 'S' | 'CLD' | 'CTX' | 'OI';
+export type LayerId = 'R' | 'D' | 'FM' | 'F' | 'L' | 'M' | 'P' | 'S' | 'TP' | 'TT' | 'CLD' | 'CTX' | 'OI';
 
 /** 表示順（目的の側 → 手段・詳細の側 → 人の内側 → 周囲 → 論点） */
 export const LAYERS: { id: LayerId; name: string }[] = [
@@ -21,6 +24,8 @@ export const LAYERS: { id: LayerId; name: string }[] = [
   { id: 'M', name: '操作量 u ／ インターフェース IF' },
   { id: 'P', name: '施策 P' },
   { id: 'S', name: '感情状態 S（人の内側の状態）' },
+  { id: 'TP', name: '感情の遷移（仮説）' },
+  { id: 'TT', name: '状態の遷移（仮説）' },
   { id: 'CLD', name: '因果ループ' },
   { id: 'CTX', name: 'コンテキスト' },
   { id: 'OI', name: '論点 OI' },
@@ -43,6 +48,9 @@ export type ElementKind =
   | 'interface'
   | 'physical'
   | 'scene'
+  | 'transitionGroup'
+  | 'transition'
+  | 'stateTransition'
   | 'loop'
   | 'loopNode'
   | 'aspect'
@@ -67,6 +75,9 @@ export const elementKindLabel: Record<ElementKind, string> = {
   interface: 'インターフェース IF',
   physical: '施策',
   scene: '感情状態 S',
+  transitionGroup: '遷移の群',
+  transition: '遷移',
+  stateTransition: '状態の遷移',
   loop: '因果ループ',
   loopNode: 'ループの節',
   aspect: 'コンテキストの側面',
@@ -93,6 +104,9 @@ export const KIND_ORDER: ElementKind[] = [
   'interface',
   'physical',
   'scene',
+  'transitionGroup',
+  'transition',
+  'stateTransition',
   'loop',
   'loopNode',
   'aspect',
@@ -145,6 +159,18 @@ export type RelKind =
   | 'loopMember'
   | 'cld'
   | 'relates'
+  | 'tpGroup'
+  | 'tpFrom'
+  | 'tpVia'
+  | 'tpTo'
+  | 'tpRelease'
+  | 'tpKeep'
+  | 'tpLose'
+  | 'tpRef'
+  | 'ttStage'
+  | 'ttBreaks'
+  | 'ttExit'
+  | 'ttSupports'
   | 'itemState'
   | 'itemAspect'
   | 'itemLink'
@@ -188,6 +214,18 @@ export const relKindInfo: Record<RelKind, { label: string; dir: 'up' | 'side' }>
   loopMember: { label: 'ループの経路に含む', dir: 'side' },
   cld: { label: 'CLD の因果', dir: 'side' },
   relates: { label: '論点の関連（relates）', dir: 'side' },
+  tpGroup: { label: '遷移の群', dir: 'side' },
+  tpFrom: { label: '遷移の出発（仮説）', dir: 'side' },
+  tpVia: { label: '遷移の経由（仮説）', dir: 'side' },
+  tpTo: { label: '遷移の行き先（仮説）', dir: 'side' },
+  tpRelease: { label: '遷移で降ろす S（仮説）', dir: 'side' },
+  tpKeep: { label: '遷移のあとも続く S（仮説）', dir: 'side' },
+  tpLose: { label: '遷移で失う S（仮説）', dir: 'side' },
+  tpRef: { label: '遷移と既存要素の関係', dir: 'side' },
+  ttStage: { label: '状態の遷移の段（仮説）', dir: 'side' },
+  ttBreaks: { label: '崩れると逆流が起きる葉（仮説）', dir: 'side' },
+  ttExit: { label: '崩れると起きる逆流（仮説）', dir: 'side' },
+  ttSupports: { label: '感情の遷移を支える（仮説）', dir: 'side' },
   itemState: { label: 'コンテキストの対象（T）', dir: 'up' },
   itemAspect: { label: '側面', dir: 'side' },
   itemLink: { label: '関連要素（links）', dir: 'side' },
@@ -218,7 +256,7 @@ export interface ModelGraph {
   relations: Relation[];
 }
 
-const basisLabel = { direct: '直接（指標を決める）', matrix: '間接（u×S 経由）', latent: '間接（潜在状態経由）', both: '直接＋u×S' } as const;
+const basisLabel = { direct: '直接（指標を決める）', matrix: '間接（u×S 経由）', latent: '間接（潜在状態経由）', leaf: '間接（葉の依存経由）', both: '直接＋u×S' } as const;
 
 /** T1 の連鎖 K1〜K5 は、T6 の失敗モード K1〜K12 と ID が重なるため、キーを分ける */
 export const chainKey = (id: string) => `T1連鎖:${id}`;
@@ -320,6 +358,65 @@ export function buildModelGraph(m: ModelInput): ModelGraph {
         ...t('スコープの扱い', sc?.note),
         ...t('起きやすくなる条件', d?.aim),
         ...t('阻害・過剰のとき', d?.risk),
+      ],
+    });
+  }
+  // ---- TP（感情の遷移・仮説） ----
+  for (const gr of m.transitionGroups) {
+    const members = m.transitions.filter((x) => x.group === gr.id);
+    add({
+      id: gr.code,
+      code: gr.code,
+      kind: 'transitionGroup',
+      layer: 'TP',
+      name: gr.name,
+      sub: gr.summary,
+      texts: [['説明', gr.description], ['遷移', members.map((x) => `${x.id} ${flowText(x, m.loopNodes)}`).join('／')]],
+    });
+  }
+  for (const tp of m.transitions) {
+    const gr = m.transitionGroups.find((x) => x.id === tp.group);
+    const labels = outcomeLabels(tp);
+    const external = tp.relations.filter((r) => r.ref in transitionExternalRefs);
+    add({
+      id: tp.id,
+      code: tp.id,
+      kind: 'transition',
+      layer: 'TP',
+      name: tp.name,
+      sub: `${gr ? `${gr.name}：${gr.summary}` : tp.group}${tp.crossPerson ? '・人をまたぐ' : ''}`,
+      texts: [
+        ['起きていること', tp.what],
+        ['道筋', flowText(tp, m.loopNodes)],
+        ...t('結果のラベル', labels.length ? `${labels.join('・')}（モデルに節が無い経由点・行き先。新しい節は作っていない）` : ''),
+        ...external.map(
+          (r) =>
+            [`関係（${transitionRelationKindLabel[r.kind]}）`, `${transitionExternalRefs[r.ref as keyof typeof transitionExternalRefs].name}：${r.note}`] as [string, string],
+        ),
+      ],
+    });
+  }
+  // ---- TT（状態の遷移・仮説） ----
+  for (const st of m.stateTransitions) {
+    const kind = m.stateTransitionKinds.find((x) => x.id === st.kind);
+    const supports = m.transitionHypotheses.filter((h) => h.steps.some((x) => x.tt === st.id));
+    add({
+      id: st.id,
+      code: st.id,
+      kind: 'stateTransition',
+      layer: 'TT',
+      name: st.name,
+      sub: kind ? `${kind.name}：${kind.summary}` : st.kind,
+      texts: [
+        ['環境の側で起きていること', st.what],
+        ...t('段の並び', st.stages.length ? stagesText(st.stages) : ''),
+        ...(st.variants ?? []).map((v) => [`変種「${v.name}」`, `${stagesText(effectiveStages(st, v.key))}${v.note ? `（${v.note}）` : ''}`] as [string, string]),
+        ...t('注記', st.note),
+        ...t(
+          '崩れると起きる逆流',
+          st.backflows.map((x) => `${x.exit}（崩れる：${x.breaks.join('・')}${x.variant ? `／変種「${variantOf(st, x.variant)?.name ?? x.variant}」` : ''}）`).join('／'),
+        ),
+        ...t('支える感情の遷移', supports.map((h) => `${h.transition}${h.label ? ` ${hypothesisLabel(h)}` : ''}：${hypothesisText(h, m.stateTransitions)}`).join('／')),
       ],
     });
   }
@@ -430,7 +527,52 @@ export function buildModelGraph(m: ModelInput): ModelGraph {
   for (const e of m.loopEdges) rel(e.from, e.to, 'cld', `${e.polarity === '+' ? '＋' : '−'}${e.delayed ? '（遅延あり）' : ''}`);
 
   // 論点
-  for (const o of m.openIssues) for (const r of o.relates) rel(o.id, r, 'relates', o.title);
+  for (const o of m.openIssues) for (const r of [...o.relates, ...(o.refs ?? [])]) rel(o.id, r, 'relates', o.title);
+
+  // 感情の遷移（仮説）
+  const tpNote = (kind: keyof typeof transitionRelationKindLabel, note: string) => `【${transitionRelationKindLabel[kind]}】${note}`;
+  for (const gr of m.transitionGroups) for (const r of gr.relations ?? []) rel(gr.code, r.ref, 'tpRef', tpNote(r.kind, r.note));
+  for (const tp of m.transitions) {
+    const gr = m.transitionGroups.find((x) => x.id === tp.group);
+    if (gr) rel(tp.id, gr.code, 'tpGroup');
+    tp.path.forEach((step, i) => {
+      const kind = i === 0 ? 'tpFrom' : i === tp.path.length - 1 ? 'tpTo' : 'tpVia';
+      const note = step.kind === 'scene' && step.who ? `${step.who}の内側の状態` : step.kind === 'node' && step.label ? `「${step.label}」をこの節に当てた` : undefined;
+      for (const id of stepIds(step)) rel(tp.id, id, kind, note);
+    });
+    for (const sc of tp.release ?? []) rel(tp.id, sc, 'tpRelease');
+    for (const sc of tp.keeps ?? []) rel(tp.id, sc, 'tpKeep');
+    for (const sc of tp.loses ?? []) rel(tp.id, sc, 'tpLose');
+    for (const r of tp.relations) rel(tp.id, r.ref, 'tpRef', tpNote(r.kind, r.note));
+  }
+
+  // 状態の遷移（仮説）：同じ相手への関係は、注記をまとめて1本にする
+  for (const st of m.stateTransitions) {
+    const notes = new Map<string, { to: string; kind: RelKind; notes: string[] }>();
+    const put = (to: string, kind: RelKind, note: string) => {
+      const k = `${to}|${kind}`;
+      const cur = notes.get(k) ?? { to, kind, notes: [] };
+      if (!cur.notes.includes(note)) cur.notes.push(note);
+      notes.set(k, cur);
+    };
+    const stageNote = (prefix: string, i: number, any: boolean) => `${prefix}段 ${i + 1}${any ? '（いずれか）' : ''}`;
+    st.stages.forEach((sg, i) => sg.leaves.forEach((l) => put(l, 'ttStage', stageNote('', i, sg.mode === 'any'))));
+    for (const v of st.variants ?? []) {
+      effectiveStages(st, v.key).forEach((sg, i) => {
+        if (!v.stages.includes(sg)) return; // 置き換えていない段は、段の並びの側で数える
+        sg.leaves.forEach((l) => put(l, 'ttStage', stageNote(`変種「${v.name}」の`, i, sg.mode === 'any')));
+      });
+    }
+    for (const b of st.backflows) {
+      const exitName = m.transitions.find((x) => x.id === b.exit)?.name ?? '';
+      put(b.exit, 'ttExit', `崩れる：${b.breaks.join('・')}${b.variant ? `（変種「${variantOf(st, b.variant)?.name ?? b.variant}」）` : ''}`);
+      for (const x of b.breaks) put(x, 'ttBreaks', `崩れると ${b.exit}（${exitName}）`);
+    }
+    for (const h of m.transitionHypotheses.filter((x) => x.steps.some((y) => y.tt === st.id))) {
+      put(h.transition, 'ttSupports', `${h.label ? `仮説 ${hypothesisLabel(h)}：` : ''}${hypothesisText(h, m.stateTransitions)}`);
+    }
+    for (const r of notes.values()) rel(st.id, r.to, r.kind, r.notes.join('／'));
+  }
 
   // コンテキスト
   for (const c of m.contextItems) {
@@ -463,6 +605,8 @@ export function buildModelGraph(m: ModelInput): ModelGraph {
   const upOf = (id: string) => transitive({ relations }, id, 'up');
   const codeRe = mentionPattern([...byCode.keys()]);
   for (const e of elements) {
+    // 感情の遷移・状態の遷移（仮説）は、道筋・段と関係を構造として持つ。本文の言及からは関係を作らない
+    if (e.layer === 'TP' || e.layer === 'TT') continue;
     const text = [e.name, ...e.texts.map(([, v]) => v)].join('\n');
     const found = new Set(text.match(codeRe) ?? []);
     if (found.size === 0) continue;

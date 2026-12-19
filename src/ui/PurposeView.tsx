@@ -88,7 +88,7 @@ export function PurposeView({ result }: { result: SimResult }) {
             <i>←</i>
             <span className="hl">R0（最上位目的）：自律的な課題発見・仮説検証の維持（検証・評価手法は保留）</span>
             <i>←</i>
-            <span className="hl">T1〜T7（システム要求）</span>
+            <span className="hl">T1〜T8（システム要求）</span>
           </div>
         </div>
       </section>
@@ -111,7 +111,7 @@ export function PurposeView({ result }: { result: SimResult }) {
                   {o.id} {o.title}
                 </b>
                 <span className="oi-rel">
-                  {o.relates.map((r) => (
+                  {[...o.relates, ...(o.refs ?? [])].map((r) => (
                     <span key={r} className="chip">
                       {r}
                     </span>
@@ -189,14 +189,14 @@ export function PurposeView({ result }: { result: SimResult }) {
           <div>
             <h2>システム要求：目的の達成に、人をどのような状態に置く必要があるか</h2>
             <p className="lead">
-              最上位目的 R0 から、7つのシステム要求 T1〜T7 を導出する。T は「人が置かれる状態」を、検証できる形で書いたもの。感情状態 S は人の内部状態で直接は保証できないため、要求にはしない。T を整えれば S が起き、R0 が満たされる、というのは設計上の仮説である。T6（能力と難易度）と T7（負荷の持続）は、S1〜S10 の精査で T1〜T5 に入らないと分かったため新設した。
+              最上位目的 R0 から、8つのシステム要求 T1〜T8 を導出する。T は「人が置かれる状態」を、検証できる形で書いたもの。感情状態 S は人の内部状態で直接は保証できないため、要求にはしない。T を整えれば S が起き、R0 が満たされる、というのは設計上の仮説である。T6（能力と難易度）と T7（負荷の持続）は、S1〜S10 の精査で T1〜T5 に入らないと分かったため新設した。T8（試した結果から次の課題が見つかる）は、感情の遷移（仮説）の輪の戻り道を支える T が無いと分かったため新設した。
             </p>
           </div>
         </div>
         <div className="vv-box">
           <div>
             <b>検証（built right）</b>
-            <span>T1〜T7 が満たされているか。環境側の指標で判定する。直近12週平均が <b>{STATE_THRESHOLD}</b> 以上（仮置き。実データで較正する）。</span>
+            <span>T1〜T8 が満たされているか。環境側の指標で判定する。直近12週平均が <b>{STATE_THRESHOLD}</b> 以上（仮置き。実データで較正する）。</span>
           </div>
           <div>
             <b>妥当性確認（right system）</b>
@@ -279,7 +279,7 @@ export function PurposeView({ result }: { result: SimResult }) {
           </ul>
         </div>
         <p className="muted small">
-          ※ T1〜T7 への分解、検証指標、検証基準 {STATE_THRESHOLD}、シーンの主役／補助／上限管理の区分、スコープ外の線引きは、設計書の記述から私が導いた設計判断です。T6・T7 は感情状態 S の精査から新設し、検証指標の係数は仮置きです。見直す場合は <code>src/model/scope.ts</code> を編集してください。
+          ※ T1〜T8 への分解、検証指標、検証基準 {STATE_THRESHOLD}、シーンの主役／補助／上限管理の区分、スコープ外の線引きは、設計書の記述から私が導いた設計判断です。T6・T7 は感情状態 S の精査から、T8 は感情の遷移（仮説）との照合から新設し、検証指標の係数は仮置きです。見直す場合は <code>src/model/scope.ts</code> を編集してください。
         </p>
       </section>
 
@@ -290,7 +290,7 @@ export function PurposeView({ result }: { result: SimResult }) {
           <div>
             <h2>因果関係：制御対象 u → システム要求 T → 最上位目的 R0</h2>
             <p className="lead">
-              ノードを選ぶと、関係する側を強調します。太線◎は、u が T の検証指標を直接決める関係。細線○は、T が働きかける感情状態 S を u が駆動する間接の関係です。T の値は検証指標（直近12週平均）で、「現状 → 現在の設計」を表し、赤線が検証基準です。
+              ノードを選ぶと、関係する側を強調します。太線◎は、u が T の検証指標を直接決める関係。細線○は、T が働きかける感情状態 S を u が駆動する間接の関係です（点線は、潜在状態や、葉の依存を介した間接の関係）。T の値は検証指標（直近12週平均）で、「現状 → 現在の設計」を表し、赤線が検証基準です。
             </p>
           </div>
         </div>
@@ -331,7 +331,7 @@ export function PurposeView({ result }: { result: SimResult }) {
                   <path
                     key={`${l.control}-${l.state}`}
                     d={`M${x1},${y1} C${mx},${y1} ${mx},${y2} ${x2 - 2},${y2}`}
-                    className={`cedge ${l.strength === 2 ? 'strong' : 'weak'} ${sel ? (on ? 'on' : 'dim') : ''} ${l.basis === 'latent' ? 'latent' : ''}`}
+                    className={`cedge ${l.strength === 2 ? 'strong' : 'weak'} ${sel ? (on ? 'on' : 'dim') : ''} ${l.basis === 'latent' || l.basis === 'leaf' ? 'latent' : ''}`}
                     markerEnd="url(#ca)"
                   >
                     <title>{`${l.control} → ${l.state}（${l.strength === 2 ? '◎' : '○'}）${l.rationale}`}</title>
@@ -381,7 +381,8 @@ export function PurposeView({ result }: { result: SimResult }) {
                     <text x={T_X + 40} y={rowY(i) + 14} className="cname">
                       {t.name}
                     </text>
-                    <text x={T_X + T_W - 12} y={rowY(i) + 14} textAnchor="end" className={`csub ${ok ? 'up' : 'down'}`}>
+                    {/* 名前が長い T（T8 など）と重ならないよう、判定は2行目の右端に置く */}
+                    <text x={T_X + T_W - 12} y={rowY(i) + 34} textAnchor="end" className={`csub ${ok ? 'up' : 'down'}`}>
                       {ok ? '検証 ✓' : '検証 ✗'}
                     </text>
                     <text x={T_X + 12} y={rowY(i) + 34} className="csub">

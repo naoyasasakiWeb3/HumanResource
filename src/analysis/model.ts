@@ -9,7 +9,9 @@ import { functions, logicalInterfaces, logicalSubsystems, requirements } from '.
 import { sceneDetails } from '../model/sceneDetail';
 import { scenes } from '../model/scenes';
 import { disturbances, guardedSceneLinks, sceneScope, STATE_THRESHOLD, stateLinks, targetStates } from '../model/scope';
+import { stateTransitionKinds, stateTransitions, sustainedStates, transitionHypotheses } from '../model/stateTransitions';
 import { buildTraceGraph, type TraceEdge } from '../model/traceability';
+import { transitionGroups, transitions } from '../model/transitions';
 
 /**
  * 分析が読むモデルの一式。分析の関数はこれだけを入力にする（モデルの定義は読むだけで変えない）。
@@ -38,6 +40,14 @@ export interface ModelInput {
   loopEdges: typeof loopEdges;
   causalLoops: typeof causalLoops;
   openIssues: typeof openIssues;
+  /** 感情の遷移（仮説） */
+  transitionGroups: typeof transitionGroups;
+  transitions: typeof transitions;
+  /** 状態の遷移（仮説）と、感情の遷移ごとの仮説 */
+  stateTransitionKinds: typeof stateTransitionKinds;
+  stateTransitions: typeof stateTransitions;
+  transitionHypotheses: typeof transitionHypotheses;
+  sustainedStates: typeof sustainedStates;
   aspects: typeof aspects;
   contextItems: typeof contextItems;
   contextProgress: typeof contextProgress;
@@ -75,6 +85,12 @@ export function currentModel(): ModelInput {
     loopEdges,
     causalLoops,
     openIssues,
+    transitionGroups,
+    transitions,
+    stateTransitionKinds,
+    stateTransitions,
+    transitionHypotheses,
+    sustainedStates,
     aspects,
     contextItems,
     contextProgress,

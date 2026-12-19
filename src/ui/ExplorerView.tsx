@@ -15,9 +15,25 @@ import {
   searchElements,
   transitive,
 } from '../analysis/graph';
+import type { ModelInput } from '../analysis/model';
 import { categoryLabel } from '../analysis/rules';
+import {
+  backflowsBreaking,
+  backflowsOfExit,
+  hypothesesOf,
+  hypothesesUsing,
+  stageSequences,
+  stateTransitionsContaining,
+  statePath,
+  variantSpan,
+} from '../analysis/stateTransitions';
+import { transitionsThrough } from '../analysis/transitions';
+import type { StateTransition } from '../model/stateTransitions';
+import type { EmotionTransition } from '../model/transitions';
 import { ElChip, MarkBadges } from './ElementChip';
 import { backNav, currentOf, type ExploreNav, forwardNav, pushNav } from './exploreNav';
+import { HypothesisChain, HypothesisDetail, KindBadge, StageRow, StateTransitionBody } from './StateTransitionParts';
+import { TransitionPath, TransitionRelations } from './TransitionPath';
 
 interface Row {
   element: ModelElement;
@@ -33,8 +49,62 @@ const BUCKETS: { id: Bucket; title: string; desc: string }[] = [
 
 const LAYER_NOTE: Partial<Record<LayerId, string>> = {
   S: 'S は人の内側の状態で、外から直接は操作できない。環境の側の操作量 u（u×S）と、システム要求 T（T→S の仮説）を介して、起きる条件を整える対象。',
+  TP: '感情の遷移は仮説（暫定）。どの S から、どの順で、どの S へ移るかの見立てで、因果ループ・シミュレーション・S と T の定義には反映していない。',
+  TT: '状態の遷移は仮説（暫定）。どの状態 T の遷移が感情の遷移を成り立たせるかの見立てで、T の定義・葉の依存（dependsOn）・ループ・シミュレーションには反映していない。',
   CLD: 'CLD の因果は、ループ図の矢印（＋/−）。u×S の駆動とは別の表し方なので、両方が並ぶことがある。',
 };
+
+/** 遷移の一覧（ID・名前・道筋）。highlight の要素を道筋の中で目立たせる */
+function TransitionList({ g, items, onOpen, highlight }: { g: ModelGraph; items: EmotionTransition[]; onOpen: (id: string) => void; highlight?: string }) {
+  if (items.length === 0) return <p className="muted small">なし</p>;
+  return (
+    <ul className="x-tp-list">
+      {items.map((t) => (
+        <li key={t.id}>
+          <div className="x-row-head">
+            <ElChip g={g} id={t.id} onOpen={onOpen} />
+            <button className="x-name" onClick={() => onOpen(t.id)}>
+              {t.name}
+            </button>
+          </div>
+          <TransitionPath g={g} t={t} onOpen={onOpen} highlight={highlight} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** 選んだ葉・成立条件・T を段に含む状態の遷移。含む並び（段の並び・変種）だけを、選んだものを目立たせて出す */
+function StateTransitionHits({ g, m, items, onOpen, highlight }: { g: ModelGraph; m: ModelInput; items: StateTransition[]; onOpen: (id: string) => void; highlight: string }) {
+  if (items.length === 0) return <p className="muted small">なし</p>;
+  const hit = (leaves: string[]) => leaves.some((l) => l === highlight || l.startsWith(`${highlight}.`));
+  return (
+    <ul className="x-tp-list">
+      {items.map((tt) => (
+        <li key={tt.id}>
+          <div className="x-row-head">
+            <ElChip g={g} id={tt.id} onOpen={onOpen} />
+            <button className="x-name" onClick={() => onOpen(tt.id)}>
+              {tt.name}
+            </button>
+            <KindBadge m={m} tt={tt} />
+          </div>
+          {stageSequences(tt)
+            .filter((sq) => hit(sq.stages.flatMap((x) => x.leaves)))
+            .map((sq, i) => (
+              <div key={i} className={`tt-seq ${sq.variant ? 'variant' : ''}`}>
+                <div className="tt-seq-head">
+                  <b className="small">{sq.variant ? `変種「${sq.variant.name}」` : '段の並び'}</b>
+                  <span className="tt-tpath">{statePath(sq.stages).join(' → ')}</span>
+                </div>
+                <StageRow g={g} m={m} tt={tt} stages={sq.stages} onOpen={onOpen} highlight={highlight} span={sq.variant?.replaces ? variantSpan(sq.variant) : undefined} />
+              </div>
+            ))}
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 /** 1要素に複数の関係があれば1行にまとめる。上流・下流の関係があれば、そちらに置く */
 function rowsOf(g: ModelGraph, id: string): Row[] {
@@ -125,7 +195,7 @@ function ClosureChips({ g, ids, onOpen }: { g: ModelGraph; ids: string[]; onOpen
 }
 
 export function ExplorerView({ nav, setNav, onShowStatus }: { nav: ExploreNav; setNav: (n: ExploreNav) => void; onShowStatus: () => void }) {
-  const { g, marks, candidates } = useMemo(() => analyze(), []);
+  const { m, g, marks, candidates } = useMemo(() => analyze(), []);
   const [query, setQuery] = useState('');
   const [layer, setLayer] = useState<LayerId | 'all'>('all');
 
@@ -145,6 +215,20 @@ export function ExplorerView({ nav, setNav, onShowStatus }: { nav: ExploreNav; s
   const related = candidates.filter((c) => c.reasons.some((r) => r.ids.includes(el.id)));
   const issueMarks = (marks.get(el.id) ?? []).filter((x) => x.via === 'issue');
   const trail = nav.stack.slice(Math.max(0, nav.pos - 7), nav.pos + 1);
+  const tp = m.transitions.find((x) => x.id === el.id);
+  const tpGroup = m.transitionGroups.find((x) => x.code === el.id);
+  const thru = transitionsThrough(m.transitions, el.id);
+  const hasThru = thru.outgoing.length + thru.incoming.length + thru.released.length + thru.lost.length > 0;
+  // 状態の遷移（仮説）
+  const stt = m.stateTransitions.find((x) => x.id === el.id);
+  const sttUsing = stt ? hypothesesUsing(m.transitionHypotheses, stt.id) : [];
+  const tpHyps = tp ? hypothesesOf(m.transitionHypotheses, tp.id) : [];
+  const tpExits = tp ? backflowsOfExit(m.stateTransitions, tp.id) : [];
+  const isTOrLeaf = el.kind === 'leaf' || el.kind === 'condition' || (el.kind === 'requirement' && m.targetStates.some((x) => x.id === el.id));
+  const ttHits = isTOrLeaf ? stateTransitionsContaining(m.stateTransitions, el.id) : [];
+  const ttBreaks = isTOrLeaf ? backflowsBreaking(m.stateTransitions, el.id) : [];
+  /** 状態の遷移は、段・変種・逆流・支える遷移を下に構造として出すので、文字の写しは出さない */
+  const sttStructured = (k: string) => k === '環境の側で起きていること' || k === '段の並び' || k.startsWith('変種「') || k === '崩れると起きる逆流' || k === '支える感情の遷移' || k === '注記';
 
   return (
     <div className="explorer">
@@ -206,13 +290,57 @@ export function ExplorerView({ nav, setNav, onShowStatus }: { nav: ExploreNav; s
           {LAYER_NOTE[el.layer] && <p className="x-layer-note">{LAYER_NOTE[el.layer]}</p>}
           {el.texts.length > 0 && (
             <dl className="x-texts">
-              {el.texts.map(([k, v], i) => (
+              {/* 遷移の道筋は、下に ID を押せる形で出すので、文字の写しは出さない */}
+              {el.texts.filter(([k]) => !(tp && k === '道筋') && !(stt && sttStructured(k))).map(([k, v], i) => (
                 <div key={i}>
                   <dt>{k}</dt>
                   <dd>{v}</dd>
                 </div>
               ))}
             </dl>
+          )}
+          {tp && (
+            <div className="x-tp">
+              <b className="small">道筋</b>
+              <div>
+                <TransitionPath g={g} t={tp} onOpen={open} />
+              </div>
+              <b className="small">既存要素との関係</b>
+              {tp.relations.length > 0 ? <TransitionRelations g={g} relations={tp.relations} onOpen={open} /> : <p className="muted small">なし（いまのモデルに、この遷移にあたる記述が無い）</p>}
+            </div>
+          )}
+          {stt && (
+            <div className="x-tp">
+              <StateTransitionBody g={g} m={m} tt={stt} onOpen={open} />
+              <b className="small">この状態の遷移を含む仮説</b>
+              {sttUsing.length === 0 ? (
+                <p className="muted small">なし</p>
+              ) : (
+                <ul className="x-tp-list">
+                  {sttUsing.map((h, i) => (
+                    <li key={i}>
+                      <div className="x-row-head">
+                        <ElChip g={g} id={h.transition} onOpen={open} />
+                        <span className="small">{g.byId.get(h.transition)?.name}</span>
+                      </div>
+                      <HypothesisChain g={g} m={m} h={h} onOpen={open} />
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+          {tpGroup && (
+            <div className="x-tp">
+              {tpGroup.relations && (
+                <>
+                  <b className="small">群として既存要素と持つ関係</b>
+                  <TransitionRelations g={g} relations={tpGroup.relations} onOpen={open} />
+                </>
+              )}
+              <b className="small">この群の遷移</b>
+              <TransitionList g={g} items={m.transitions.filter((x) => x.group === tpGroup.id)} onOpen={open} />
+            </div>
           )}
           {issueMarks.length > 0 && (
             <p className="small">
@@ -239,6 +367,123 @@ export function ExplorerView({ nav, setNav, onShowStatus }: { nav: ExploreNav; s
             </div>
           )}
         </section>
+
+        {(tpHyps.length > 0 || tpExits.length > 0) && (
+          <section className="card x-bucket b-tt">
+            <h3>
+              状態の遷移（仮説） <span className="muted small">{tpHyps.length > 0 ? `${el.code} を成り立たせる状態 T の遷移の並び（仮説 ${tpHyps.length}）` : `${el.code} を起こしうる、崩れる側の状態の遷移`}</span>
+            </h3>
+            {tpHyps.map((h, i) => (
+              <HypothesisDetail key={i} g={g} m={m} h={h} onOpen={open} />
+            ))}
+            {tpExits.length > 0 && (
+              <ul className="x-tp-list">
+                {tpExits.map(({ tt, backflow }) => (
+                  <li key={`${tt.id}-${backflow.variant ?? ''}`}>
+                    <div className="x-row-head">
+                      <ElChip g={g} id={tt.id} onOpen={open} />
+                      <button className="x-name" onClick={() => open(tt.id)}>
+                        {tt.name}
+                      </button>
+                      <KindBadge m={m} tt={tt} />
+                    </div>
+                    <span className="tt-breaks">
+                      <span className="muted small">崩れる：</span>
+                      {backflow.breaks.map((x) => (
+                        <ElChip key={x} g={g} id={x} onOpen={open} />
+                      ))}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        )}
+
+        {(ttHits.length > 0 || ttBreaks.length > 0) && (
+          <section className="card x-bucket b-tt">
+            <h3>
+              状態の遷移（仮説） <span className="muted small">{el.code} を段に含む状態の遷移と、{el.code} が崩れると起きる逆流</span>
+            </h3>
+            <div className="x-buckets">
+              <div>
+                <h4>
+                  段に含む <span className="muted">{ttHits.length}</span>
+                </h4>
+                <StateTransitionHits g={g} m={m} items={ttHits} onOpen={open} highlight={el.id} />
+              </div>
+              <div>
+                <h4>
+                  崩れると起きる逆流 <span className="muted">{ttBreaks.length}</span>
+                </h4>
+                {ttBreaks.length === 0 ? (
+                  <p className="muted small">なし</p>
+                ) : (
+                  <ul className="x-tp-list">
+                    {ttBreaks.map(({ tt, backflow }) => (
+                      <li key={`${tt.id}-${backflow.exit}-${backflow.variant ?? ''}`}>
+                        <div className="x-row-head">
+                          <ElChip g={g} id={backflow.exit} onOpen={open} />
+                          <span className="small">{g.byId.get(backflow.exit)?.name}</span>
+                        </div>
+                        <span className="tt-breaks">
+                          <span className="muted small">状態の遷移</span>
+                          <ElChip g={g} id={tt.id} onOpen={open} />
+                          <span className="muted small">で崩れる：</span>
+                          {backflow.breaks.map((x) => (
+                            <ElChip key={x} g={g} id={x} onOpen={open} />
+                          ))}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </div>
+          </section>
+        )}
+
+        {hasThru && (
+          <section className="card x-bucket b-tp">
+            <h3>
+              感情の遷移（仮説） <span className="muted small">{el.code} から出ていく遷移と、{el.code} に入ってくる遷移。途中の歩は両方に入る</span>
+            </h3>
+            <div className="x-buckets">
+              <div>
+                <h4>
+                  出ていく <span className="muted">{thru.outgoing.length}</span>
+                </h4>
+                <TransitionList g={g} items={thru.outgoing} onOpen={open} highlight={el.id} />
+              </div>
+              <div>
+                <h4>
+                  入ってくる <span className="muted">{thru.incoming.length}</span>
+                </h4>
+                <TransitionList g={g} items={thru.incoming} onOpen={open} highlight={el.id} />
+              </div>
+            </div>
+            {(thru.released.length > 0 || thru.lost.length > 0) && (
+              <div className="x-buckets">
+                {thru.released.length > 0 && (
+                  <div>
+                    <h4>
+                      {el.code} を降ろす <span className="muted">{thru.released.length}</span>
+                    </h4>
+                    <TransitionList g={g} items={thru.released} onOpen={open} highlight={el.id} />
+                  </div>
+                )}
+                {thru.lost.length > 0 && (
+                  <div>
+                    <h4>
+                      {el.code} を失う <span className="muted">{thru.lost.length}</span>
+                    </h4>
+                    <TransitionList g={g} items={thru.lost} onOpen={open} highlight={el.id} />
+                  </div>
+                )}
+              </div>
+            )}
+          </section>
+        )}
 
         <div className="x-buckets">
           {BUCKETS.filter((b) => b.id !== 'side').map((b) => (

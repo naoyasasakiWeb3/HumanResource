@@ -587,7 +587,7 @@ export const workScenes: WorkScene[] = [
     name: '結果が返る・共有する',
     group: 'loop',
     desc: '試した結果と周囲の反応が返り、学びを記録して共有する。新しい課題の入口にもなる。',
-    states: ['T4', 'T5', 'T1'],
+    states: ['T4', 'T5', 'T1', 'T8'],
     notes: {
       T1: '解消された課題は消える（B1）。学びが新しい課題の可視化（6）に戻ることが、T1 の枯渇を防ぐ入口になる。',
     },
@@ -608,7 +608,7 @@ export const workScenes: WorkScene[] = [
     name: '定例・1on1',
     group: 'routine',
     desc: 'チームの定例会議と、上長との1on1。課題が日常の会議の中で見え、問いで返される。',
-    states: ['T1', 'T4', 'T5'],
+    states: ['T1', 'T4', 'T5', 'T8'],
     notes: {
       T1: '課題が「日常の会議」の中で全員の目に入る場。経営層・戦略（5〜7）から届く基準が、何を課題とみなすかを決める。',
     },

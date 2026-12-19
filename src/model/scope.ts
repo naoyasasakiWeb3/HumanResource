@@ -65,7 +65,7 @@ export interface TargetState {
 }
 
 /**
- * 最上位目的 R0 を達成するための、システム要求（人が置かれる状態）T1〜T7。
+ * 最上位目的 R0 を達成するための、システム要求（人が置かれる状態）T1〜T8。
  * 「T を整えれば、能動行動時の感情状態 S が起き、R0 が満たされる」は設計上の仮説であり、
  * T の検証（built right）とは別に、R0 と S による妥当性確認（right system）で確かめる。
  */
@@ -75,8 +75,8 @@ export const targetStates: TargetState[] = [
     name: '課題が自分ごととして見えている',
     statement: '構成員が、現場のムダ・顧客の不満・放置された不条理を、日常業務の中で自分ごととして認識できる状態が成立していること。',
     definition: '現場のムダ・顧客の不満・放置された不条理が日常業務の中で見え、「自分に関係がある」と感じている。',
-    why: '行動の起点（点火）がなければ何も始まらない。違和感・危機感・不条理が見えて初めて、試す動機が生まれる。',
-    scenes: ['S1', 'S2', 'S6'],
+    why: '行動の起点（点火）がなければ何も始まらない。違和感や放置された不条理が見えて初めて、試す動機が生まれる。危機感も課題が見えることに伴って現れるが、長期化すると疲弊に転じるため、T1 が狙う感情ではなく上限を管理する。',
+    scenes: ['S1', 'S6'],
     guards: [],
     indicator: '実効 u1（情報が日常業務に届いた度合い）＝ u1 ×（0.35 + 0.65 × 業務統合度）',
     indicatorShort: '実効 u1（情報の到達度）',
@@ -172,6 +172,26 @@ export const targetStates: TargetState[] = [
     ],
     perception: '「余白を超えて求められず、断ることができ、疲れ切らずに続けられる」',
   },
+  {
+    id: 'T8',
+    name: '試した結果から、次の課題が見つかる',
+    statement:
+      '構成員が、試した結果を振り返る機会と余白を持ち、上がった自分の基準・返ってきた反応・仲間の試行から、次の課題や問いを自分で見つけ、すぐ次の試行へつなげられる状態が成立していること。',
+    definition:
+      '試したあとに、結果を振り返る機会と時間がある。上達して上がった自分の基準や、返ってきた反応、仲間の試行から、次に取り組む課題や問いが自分で見つかり、そのまま次の試行に移れる。',
+    why: '行動の結果が次の課題の発見につながらないと、点火源は行動で消費されて減るだけで（B1・X4）、課題は環境が見せるもの（u1）にしか頼れない。大目的の「自ら課題を見つけ、小さく試し続ける」は、試した結果から次の課題が生まれ、輪が閉じることで持続する。T1〜T7 のどれにも、この通り道は含まれていなかった（T1.5.1 は外から課題が入る入口、T6.4.2 は同じ題材の次の難易度にとどまる）。',
+    scenes: [],
+    guards: ['C1', 'C3'],
+    indicator:
+      'u4 × 帰属（遅延）×（0.4 + 0.6 × 学習ベース評価）×（0.4 + 0.6 × 実効 u5）×（1 − 0.5 × 上長が正解を出す度合い）×（1 − 0.5 × 形骸化）×（1 − 0.8 × ノルマ化）。係数は仮置き。振り返りの余白（実効 u3）は、T2・T7 の葉への依存として扱い、指標には入れていない。',
+    indicatorShort: '結果の返り × 問いで返す対話（u5）',
+    observables: [
+      '振り返りから、次の実験宣言が生まれた割合',
+      '次の実験の題材が、自分の過去の試行・返ってきた反応・仲間の試行から来ている割合',
+      '試行の区切りに、振り返りの時間が取れている割合',
+    ],
+    perception: '「試してみると、次に気になることが自分で見つかる」',
+  },
 ];
 
 /** シーンの扱い方（スコープ）：システムが何に頼り、何を上限管理するか */
@@ -208,6 +228,11 @@ export interface GuardedSceneLink {
 
 export const guardedSceneLinks: GuardedSceneLink[] = [
   {
+    scene: 'S2',
+    state: 'T1',
+    note: '危機感は、課題が見えること（T1）に伴って現れる。ただし長期化すると疲弊・萎縮に転じるため、T1 が積極的に狙う感情ではなく、上限を管理する。上限の中身は T7.3（危機の訴求が常態化しない・終わったら降ろす）の葉が持つ。',
+  },
+  {
     scene: 'S3',
     state: 'T4',
     note: '承認は、結果が速く返る手応え（T4）に伴って現れる。ただし過剰だと評価ハックを生むため、T4 が積極的に狙う感情ではなく、上限を管理する。',
@@ -235,8 +260,8 @@ export interface StateLink {
   control: ControlId;
   state: StateId;
   strength: LinkStrength;
-  /** direct: 指標を直接決める / matrix: u×S マトリクスを介する間接 / latent: 潜在状態を介する間接 / both: direct かつ matrix */
-  basis: 'direct' | 'matrix' | 'latent' | 'both';
+  /** direct: 指標を直接決める / matrix: u×S マトリクスを介する間接 / latent: 潜在状態を介する間接 / leaf: 葉の依存を介する間接 / both: direct かつ matrix */
+  basis: 'direct' | 'matrix' | 'latent' | 'leaf' | 'both';
   rationale: string;
 }
 
@@ -251,6 +276,18 @@ const directLinks: { control: ControlId; state: StateId; rationale: string }[] =
   { control: 'u2', state: 'T6', rationale: '指標の項：最初に確かめる手順が、着手の形式として届いている度合い（正解を先に出されると減衰）。' },
   { control: 'u4', state: 'T6', rationale: '指標の項：結果が帰属できる形で返り、習熟と次の難易度を判断できる度合い（遅延で減衰、学習評価で底上げ）。' },
   { control: 'u3', state: 'T7', rationale: '指標の項：使える余白。ノルマ化されると、余白があっても負荷は持続可能でなくなる。' },
+  { control: 'u4', state: 'T8', rationale: '指標の主項：結果が帰属できる形で返り、失敗も学びとして評価される度合い。次の課題の手がかり（上がった基準・反応）になる（遅延で減衰、形骸化すると振り返りが報告の作業になる）。' },
+  { control: 'u5', state: 'T8', rationale: '指標の項：次の一手を上長が先に決めず、問いで返す対話（定例・1on1）。正解を出されると、次の課題を自分で見つける余地がなくなる。' },
+];
+
+/**
+ * 葉の依存を介した間接の因果。T が S を持たない（通り道の T）とき、u×S マトリクスからは導けないため、ここに書く。
+ * T の葉が別の T の葉に依存し（decomposition.ts の dependsOn）、その葉を u が満たす、というつながり。
+ */
+const leafLinks: { control: ControlId; state: StateId; rationale: string }[] = [
+  { control: 'u1', state: 'T8', rationale: '顧客・同僚の反応が記録・集約され（T1.1.2）、見つけた課題が記録として残る（T1.1.1）ことに依存する（T8.2.2・T8.4.2）。' },
+  { control: 'u2', state: 'T8', rationale: '振り返りの場から、そのまま次の宣言ができる（T2.1.1・T2.2.1 に依存：T8.4.1）。宣言の手間が大きいと、見つけた課題が次の試行につながらない。' },
+  { control: 'u3', state: 'T8', rationale: '振り返りの時間が、余白の中に確保されている（T2.4.1・T7.1.1 に依存：T8.1.2）。余白が無いと、試し終わってそのまま次の業務に流れる。' },
 ];
 
 /** 潜在状態（無力感・信頼）を介した間接の因果。u×S マトリクスには現れない。 */
@@ -281,6 +318,11 @@ function buildStateLinks(): StateLink[] {
     const cur = map.get(key(l.control, l.state));
     if (cur) map.set(key(l.control, l.state), { ...cur, rationale: `${cur.rationale}／${l.rationale}` });
     else map.set(key(l.control, l.state), { ...l, strength: 1, basis: 'latent', rationale: `間接。${l.rationale}` });
+  }
+  for (const l of leafLinks) {
+    const cur = map.get(key(l.control, l.state));
+    if (cur) map.set(key(l.control, l.state), { ...cur, rationale: `${cur.rationale}／${l.rationale}` });
+    else map.set(key(l.control, l.state), { ...l, strength: 1, basis: 'leaf', rationale: `間接（葉の依存）。${l.rationale}` });
   }
   return [...map.values()].sort(
     (a, b) => controlOrder.indexOf(a.control) - controlOrder.indexOf(b.control) || a.state.localeCompare(b.state),
@@ -317,15 +359,15 @@ export const disturbances: Disturbance[] = [
     id: 'D3',
     label: 'フィードバックの遅延',
     ref: 'C2 低遅延',
-    states: ['T4'],
-    mechanism: '半期評価のように遅いと、行動と結果の対応が切れ、有能感・貢献への強化が届かない。',
+    states: ['T4', 'T8'],
+    mechanism: '半期評価のように遅いと、行動と結果の対応が切れ、有能感・貢献への強化が届かない。結果から次の課題を見つける手がかりも、試した時点から遠ざかって失われる。',
   },
   {
     id: 'D4',
     label: '回数KPI化による形骸化',
     ref: 'C3 自己修復性／IF-14・IF-24',
-    states: ['T4'],
-    mechanism: '数字合わせのためのフィードバックになり、本来の手応えが意味を失う（グッドハートの法則）。',
+    states: ['T4', 'T8'],
+    mechanism: '数字合わせのためのフィードバックになり、本来の手応えが意味を失う（グッドハートの法則）。振り返りも件数を報告する作業になり、次の問いが出なくなる。',
   },
   {
     id: 'D5',
@@ -338,8 +380,8 @@ export const disturbances: Disturbance[] = [
     id: 'D6',
     label: '上長が「正解」を出し続ける',
     ref: 'u5 失敗モード',
-    states: ['T3'],
-    mechanism: '自分で考える必要がなくなり、S8 が育たず指示待ちに収束する。',
+    states: ['T3', 'T8'],
+    mechanism: '自分で考える必要がなくなり、S8 が育たず指示待ちに収束する。次に何をするかも上長が決めるため、試した結果から次の課題を自分で見つける余地がなくなる。',
   },
   {
     id: 'D7',

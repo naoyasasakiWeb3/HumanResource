@@ -131,7 +131,7 @@ export function StatusView({ onOpen }: { onOpen: (id: string) => void }) {
                   <p>{o.detail}</p>
                   <div className="st-rel">
                     <span className="muted">関連：</span>
-                    {o.relates.map((r) => (
+                    {[...o.relates, ...(o.refs ?? [])].map((r) => (
                       <ElChip key={r} g={g} id={r} onOpen={onOpen} />
                     ))}
                     {mentioned.length > 0 && (

@@ -16,6 +16,7 @@ import { SimView } from './SimView';
 import { StatusView } from './StatusView';
 import { SysmlView } from './SysmlView';
 import { TraceView } from './TraceView';
+import { TransitionView } from './TransitionView';
 
 const TABS = [
   { id: 'purpose', label: '目的とスコープ' },
@@ -26,6 +27,7 @@ const TABS = [
   { id: 'matrix', label: 'シーン × 制御対象 / N²' },
   { id: 'sim', label: 'シミュレーション' },
   { id: 'loops', label: '因果ループ図' },
+  { id: 'transitions', label: '感情の遷移' },
   { id: 'sysml', label: 'SysML v2' },
   { id: 'explore', label: '辿る' },
   { id: 'status', label: '状況と次の論点' },
@@ -116,6 +118,7 @@ export function App() {
         {tab === 'matrix' && <MatrixView result={result} />}
         {tab === 'sim' && <SimView state={state} result={result} setMeasures={setMeasures} setConfig={setConfig} />}
         {tab === 'loops' && <LoopView result={result} />}
+        {tab === 'transitions' && <TransitionView onOpen={openInExplorer} />}
         {tab === 'sysml' && <SysmlView />}
         {tab === 'explore' && <ExplorerView nav={exploreNav} setNav={setExploreNav} onShowStatus={() => setTab('status')} />}
         {tab === 'status' && <StatusView onOpen={openInExplorer} />}

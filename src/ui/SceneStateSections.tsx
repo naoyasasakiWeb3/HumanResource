@@ -229,6 +229,12 @@ export function SceneToStateSection({ result, baseline, step }: { result: SimRes
   const emptySceneNote: Partial<Record<StateId, [string, string, string]>> = {
     T2: ['T2 が直接起こす感情状態はない', 'T2 は感情ではなく環境の状態（時間・予算・手間）。', 'S1・S2 が立ち上がっても T2 が低いと無力感に転じる。'],
     T7: ['T7 が直接起こす感情状態はない', 'T7 は感情ではなく、負荷が持続可能であるという環境の状態。', 'S2・S6・S9 が余白を超えると、疲弊に転じて持続が切れる。'],
+    T8: ['T8 が直接起こす感情状態はない', 'T8 は、試した結果から次の課題が見つかる通り道。', '持続の S から、次の違和感や問いへ戻る輪を支える。'],
+  };
+  const emptySceneDetail: Partial<Record<StateId, string>> = {
+    T2: 'T2 は感情ではなく、S を行動に変換する「門」としての環境の状態。T1 が高く T2 が低いと、見えるのに動けない状態になり、無力感が蓄積する（IF-13）。',
+    T7: 'T7 は感情ではなく、負荷が持続可能であるという環境の状態。危機感・是正・貢献が余白を超えると、疲弊に転じて持続が切れる。',
+    T8: 'T8 は感情ではなく、試した結果を振り返り、次の課題を自分で見つけて次の試行へつなげる通り道としての環境の状態。感情の遷移（仮説）の再点火（持続の S から、次の違和感や問いへ）が起きる条件を述べる。',
   };
 
   return (
@@ -437,9 +443,7 @@ export function SceneToStateSection({ result, baseline, step }: { result: SimRes
                 <dt>働きかける感情状態 S（仮説・上位の俯瞰）</dt>
                 <dd>
                   {selT.scenes.length === 0 && guardedSceneLinks.every((g) => g.state !== selT.id) ? (
-                    <small className="muted">
-                      なし。T2 は感情ではなく、S を行動に変換する「門」としての環境の状態。T1 が高く T2 が低いと、見えるのに動けない状態になり、無力感が蓄積する（IF-13）。
-                    </small>
+                    <small className="muted">なし。{emptySceneDetail[selT.id] ?? ''}</small>
                   ) : (
                     <ul className="plain">
                       {selT.scenes.map((id) => (

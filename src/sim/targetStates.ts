@@ -5,12 +5,13 @@ import type { SimConfig, SimState } from './types';
 const mean = (vs: number[]) => (vs.length ? vs.reduce((a, b) => a + b, 0) / vs.length : 0);
 
 /**
- * システム要求 T1〜T7 の検証指標（0..1）。
+ * システム要求 T1〜T8 の検証指標（0..1）。
  * 「人が体験している環境の状態」を、環境側の量（実効操作量・設計パラメータ）から求める。
  * 感情状態 S（人の内部状態）は一切参照しない。S は、T が有効かを確かめる観測対象である。
  *
  * 操作量 u は「組織が提供するもの」、ここでの指標は「届いて体験されるもの」（uEff）。
- * T6・T7 の係数は仮置き（設計判断）。危機訴求の常態化は、環境側の変数がまだないため T7 に入っていない。
+ * T6・T7・T8 の係数は仮置き（設計判断）。危機訴求の常態化は、環境側の変数がまだないため T7 に入っていない。
+ * T8 の振り返りの余白（実効 u3）は、T2・T7 の葉への依存として扱い、T8 の指標には入れていない。
  */
 export function stateIndicators(s: SimState, config: SimConfig): Record<StateId, number> {
   const d = config.design;
@@ -31,10 +32,12 @@ export function stateIndicators(s: SimState, config: SimConfig): Record<StateId,
     T6: reach * (0.45 + 0.55 * progression),
     // T7：余白があり、ノルマで追い込まれていない（危機訴求の常態化は未計上）
     T7: (1 - d.coercion) * (0.35 + 0.65 * s.uEff.u3),
+    // T8：結果が帰属できる形で返り（手がかり）、次の一手が問いで返される。振り返りが作業にならず（C3）、義務にならない（C1）
+    T8: progression * (0.4 + 0.6 * s.uEff.u5) * (1 - 0.5 * d.managerAnswers) * (1 - 0.5 * s.formalization) * underminingOf(d),
   };
 }
 
-export const STATE_IDS: StateId[] = ['T1', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
+export const STATE_IDS: StateId[] = ['T1', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'T8'];
 
 /** 直近12週の平均（R0 の判定と同じ窓） */
 export function summarizeStates(states: SimState[], config: SimConfig): Record<StateId, number> {

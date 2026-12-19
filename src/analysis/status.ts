@@ -1,3 +1,5 @@
+import { STATE_TRANSITION_STATUS_NOTE } from '../model/stateTransitions';
+import { TRANSITION_STATUS_NOTE } from '../model/transitions';
 import { type ElementKind, type LayerId, type ModelElement, type ModelGraph, KIND_ORDER, LAYERS } from './graph';
 import type { ModelInput } from './model';
 
@@ -61,6 +63,9 @@ export function statusMarks(m: ModelInput, g: ModelGraph): Map<string, StatusMar
     if (r.status) push(r.id, { kind: r.status, via: 'status', source: 'status', snippet: r.statusNote ?? '' });
   }
   for (const o of m.openIssues) push(o.id, { kind: o.status, via: 'status', source: 'status', snippet: o.title });
+  for (const tp of m.transitions) push(tp.id, { kind: tp.status, via: 'status', source: 'status', snippet: TRANSITION_STATUS_NOTE });
+  for (const gr of m.transitionGroups) push(gr.code, { kind: 'provisional', via: 'status', source: 'status', snippet: `群は、感情の遷移（仮説）の分類。${TRANSITION_STATUS_NOTE}` });
+  for (const st of m.stateTransitions) push(st.id, { kind: st.status, via: 'status', source: 'status', snippet: STATE_TRANSITION_STATUS_NOTE });
   for (const [state, p] of Object.entries(m.contextProgress)) {
     if (p === 'todo') push(state, { kind: 'todo', via: 'status', source: 'コンテキスト（contextProgress）', snippet: `${state} のコンテキストは未着手` });
   }
@@ -78,7 +83,7 @@ export function statusMarks(m: ModelInput, g: ModelGraph): Map<string, StatusMar
 
   // 論点 OI の関連要素
   for (const o of m.openIssues) {
-    for (const r of o.relates) {
+    for (const r of [...o.relates, ...(o.refs ?? [])]) {
       push(r, { kind: o.status, via: 'issue', source: o.id, snippet: o.title });
       if (/仮置き/.test(o.detail)) push(r, { kind: 'placeholder', via: 'issue', source: o.id, snippet: sentenceAround(o.detail, /仮置き/) ?? '' });
     }
@@ -155,6 +160,15 @@ function kindNotes(m: ModelInput, kind: ElementKind, els: ModelElement[]): strin
     case 'scene': {
       const c = (k: string) => Object.values(m.sceneScope).filter((s) => s.scope === k).length;
       return [`主役 ${c('main')}・補助 ${c('assist')}・上限管理 ${c('limit')}`];
+    }
+    case 'transition': {
+      const by = m.transitionGroups.map((gr) => `${gr.name} ${m.transitions.filter((x) => x.group === gr.id).length}`);
+      return [by.join('・'), `人をまたぐ（伝播）${m.transitions.filter((x) => x.crossPerson).length}`, 'すべて仮説（暫定）。ループ・シミュレーション・S と T の定義には反映していない'];
+    }
+    case 'stateTransition': {
+      const by = m.stateTransitionKinds.map((k) => `${k.name} ${m.stateTransitions.filter((x) => x.kind === k.id).length}`);
+      const tps = new Set(m.transitionHypotheses.map((h) => h.transition));
+      return [by.join('・'), `感情の遷移ごとの仮説 ${m.transitionHypotheses.length}（対象の感情の遷移 ${tps.size}）`, 'すべて仮説（暫定）。T の定義・葉の依存・ループ・シミュレーションには反映していない'];
     }
     case 'loop':
       return [`自己強化 R ${m.causalLoops.filter((l) => l.type === 'R').length}・バランス B ${m.causalLoops.filter((l) => l.type === 'B').length}`];

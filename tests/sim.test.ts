@@ -12,7 +12,7 @@ describe('設計仮説の検証（シミュレーション）', () => {
   const baseline = run('baseline');
   const mvp = run('mvp');
 
-  it('MVP のみが R0・T1〜T7・C1〜C3 をすべて満たす', () => {
+  it('MVP のみが R0・T1〜T8・C1〜C3 をすべて満たす', () => {
     for (const s of scenarios) {
       const r = simulate(scenarioConfig(s));
       const expected = s.id === 'mvp' || s.id === 'mvp-kpi';
@@ -62,7 +62,7 @@ describe('設計仮説の検証（シミュレーション）', () => {
     expect(check(run('mvp-kpi-norepair'), 'C3')).toBe(false);
   });
 
-  it('システム要求 T：MVP では T1〜T7 のすべてが現状より上がり、すべて検証基準を満たす', () => {
+  it('システム要求 T：MVP では T1〜T8 のすべてが現状より上がり、すべて検証基準を満たす', () => {
     const b = baseline.summary.stateIndicators;
     const m = mvp.summary.stateIndicators;
     for (const id of STATE_IDS) expect(m[id], id).toBeGreaterThan(b[id]);
@@ -91,6 +91,14 @@ describe('設計仮説の検証（シミュレーション）', () => {
   it('システム要求 T：遅延が長いと T4 が、失敗時介入があると T5 が落ちる（C2・IF-34 に対応）', () => {
     expect(run('mvp-slow').summary.stateChecks.find((c) => c.id === 'T4')!.pass).toBe(false);
     expect(run('delegate-micromanage').summary.stateChecks.find((c) => c.id === 'T5')!.pass).toBe(false);
+  });
+
+  it('システム要求 T8：結果が遅れて返ると手がかりが届かず、ノルマ化・形骸化すると次の課題が自分のものでなくなり、T8 が落ちる', () => {
+    const t8 = (id: string) => run(id).summary.stateChecks.find((c) => c.id === 'T8')!.pass;
+    expect(t8('mvp')).toBe(true);
+    expect(t8('mvp-slow')).toBe(false);
+    expect(t8('quota')).toBe(false);
+    expect(run('mvp-kpi-norepair').summary.stateIndicators.T8).toBeLessThan(mvp.summary.stateIndicators.T8);
   });
 
   it('妥当性確認：T をすべて満たしたシナリオは R0 も満たす／T 未達のシナリオは R0 も未達（モデル内の整合）', () => {
